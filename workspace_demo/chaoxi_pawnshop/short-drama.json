@@ -1,0 +1,46 @@
+{
+  "created_at": "2026-12-22T10:52:31.019977Z",
+  "creator_authority": {
+    "constraints": [],
+    "decisions_artifact": "创作者决策/",
+    "delivery_surface": {
+      "aspect": null,
+      "overlay_regions": [],
+      "source_ref": null,
+      "status": "unset"
+    },
+    "production_profile": {
+      "choices": {
+        "continuation_route": "independent_starts",
+        "target_video_model": "seedance-2.0 / kling-2.0",
+        "video_prompt_language": "zh-CN"
+      },
+      "status": "accepted"
+    },
+    "rhythm_profile": {
+      "first_hook_seconds": 3,
+      "form": "实拍",
+      "status": "accepted"
+    },
+    "visual_direction": {
+      "choices": {
+        "look_development": null
+      },
+      "status": "unset"
+    }
+  },
+  "format": {
+    "aspect_ratio": "9:16",
+    "episode_count": 12,
+    "pacing": {
+      "seconds_per_action_paragraph": null,
+      "spoken_characters_per_second": null
+    },
+    "prompt_language": "zh-CN",
+    "target_seconds_per_episode": 45.0
+  },
+  "language": "zh-CN",
+  "project_id": "SD-9241FB4E14B5",
+  "schema_version": "1.0.0",
+  "title": "潮汐当铺"
+}

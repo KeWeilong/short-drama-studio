@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>剧坊 Studio · AI 短剧可视化生产流水线</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --surface: rgba(255, 255, 255, 0.86);
+    --surface-solid: #ffffff;
+    --border: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.14);
+    --text: #1d1d1f;
+    --text-2: #515154;
+    --text-3: #86868b;
+    --blue: #0071e3;
+    --blue-hover: #0077ed;
+    --blue-soft: rgba(0, 113, 227, 0.10);
+    --green: #16a34a;
+    --green-soft: rgba(22, 163, 74, 0.11);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.12);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.10);
+    --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 10px 32px rgba(15, 23, 42, 0.07);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 12% 0%, #eef4ff 0%, #f5f5f7 42%, #f5f5f7 100%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 40;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    background: rgba(255, 255, 255, 0.78);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, #0071e3, #38bdf8);
+    color: #fff; font-weight: 800; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 113, 227, 0.28);
+  }
+  .brand h1 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand p { font-size: 11.5px; color: var(--text-3); }
+
+  .top-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  select, input[type="text"], input[type="number"], textarea {
+    font: inherit; color: var(--text);
+    background: #fff; border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); padding: 7px 11px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  select:focus, input:focus, textarea:focus {
+    border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft);
+  }
+
+  .seg {
+    display: inline-flex; background: rgba(15, 23, 42, 0.06);
+    padding: 3px; border-radius: 11px; gap: 2px;
+  }
+  .seg button {
+    border: none; background: transparent; color: var(--text-2);
+    font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 8px;
+    cursor: pointer; transition: all .15s;
+  }
+  .seg button.active {
+    background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  .btn {
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    font-size: 12.5px; font-weight: 600; padding: 7px 13px; border-radius: 10px;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: all .15s;
+  }
+  .btn:hover { background: #f8fafc; border-color: rgba(15,23,42,0.22); }
+  .btn:disabled { opacity: 0.52; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--blue); border-color: var(--blue); color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
+  }
+  .btn-primary:hover { background: var(--blue-hover); border-color: var(--blue-hover); }
+  .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn-green:hover { background: #15803d; }
+  .btn-danger { background: var(--red-soft); border-color: rgba(220,38,38,0.22); color: var(--red); }
+  .btn-danger:hover { background: rgba(220,38,38,0.16); }
+  .btn-amber { background: var(--amber-soft); border-color: rgba(217,119,6,0.24); color: #b45309; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  }
+  .pill-blue { background: var(--blue-soft); color: var(--blue); }
+  .pill-green { background: var(--green-soft); color: var(--green); }
+  .pill-amber { background: var(--amber-soft); color: var(--amber); }
+  .pill-red { background: var(--red-soft); color: var(--red); }
+  .pill-gray { background: rgba(15,23,42,0.06); color: var(--text-2); }
+
+  /* Layout */
+  .layout {
+    max-width: 1420px; margin: 18px auto 40px; padding: 0 20px;
+    display: grid; grid-template-columns: 276px 1fr; gap: 18px; align-items: start;
+  }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+  /* Left Rail */
+  .rail {
+    position: sticky; top: 72px;
+    background: var(--surface); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; box-shadow: var(--shadow-sm);
+  }
+  .rail-title {
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--text-3); margin: 4px 6px 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .step-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 12px; cursor: pointer;
+    margin-bottom: 4px; transition: all .15s; border: 1px solid transparent;
+  }
+  .step-item:hover { background: rgba(15, 23, 42, 0.04); }
+  .step-item.active {
+    background: #fff; border-color: rgba(0, 113, 227, 0.25);
+    box-shadow: 0 2px 10px rgba(0, 113, 227, 0.09);
+  }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 8px; flex-shrink: 0;
+    font-size: 11.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(15,23,42,0.06); color: var(--text-2);
+  }
+  .step-item.active .step-num { background: var(--blue); color: #fff; }
+  .step-meta { flex: 1; min-width: 0; }
+  .step-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .step-sub { font-size: 11px; color: var(--text-3); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dot-done { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  .dot-warning { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+  .dot-error { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+  .dot-pending { background: #cbd5e1; }
+
+  .rail-kpi {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .kpi-box {
+    background: #f8fafc; border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .kpi-box .k { font-size: 11px; color: var(--text-3); }
+  .kpi-box .v { font-size: 16px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+  /* Main Panel */
+  .panel {
+    background: var(--surface); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px 22px; box-shadow: var(--shadow-sm);
+  }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; flex-wrap: wrap; padding-bottom: 14px;
+    border-bottom: 1px solid var(--border); margin-bottom: 16px;
+  }
+  .panel-head h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
+  .panel-head .desc { font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
+
+  .gen-bar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: #f8fafc; border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 16px;
+  }
+  .gen-bar input { flex: 1; min-width: 220px; font-size: 13px; }
+
+  /* Cards Grid */
+  .card-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  }
+  .card-hd {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 8px;
+  }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .kv { font-size: 12.5px; color: var(--text-2); margin-bottom: 5px; }
+  .kv b { color: var(--text); font-weight: 600; }
+  .prompt-box {
+    margin-top: 8px; background: #f8fafc; border-left: 3px solid var(--blue);
+    border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--text-2);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .editor-wrap textarea {
+    width: 100%; min-height: 500px; font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 13px; line-height: 1.65; padding: 14px; resize: vertical;
+  }
+
+  /* Diagnostics */
+  .gate-banner {
+    border-radius: 14px; padding: 14px 18px; margin-bottom: 16px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .gate-pass { background: var(--green-soft); border: 1px solid rgba(22,163,74,0.25); }
+  .gate-block { background: var(--red-soft); border: 1px solid rgba(220,38,38,0.28); }
+  .gate-warn { background: var(--amber-soft); border: 1px solid rgba(217,119,6,0.28); }
+
+  .diag-item {
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 9px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .diag-item.is-err { border-left: 4px solid var(--red); }
+  .diag-item.is-warn { border-left: 4px solid var(--amber); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td {
+    text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { font-size: 11.5px; color: var(--text-3); font-weight: 700; background: #f8fafc; white-space: nowrap; }
+  code {
+    font-family: "Cascadia Code", "Consolas", monospace; font-size: 11.5px;
+    background: rgba(15,23,42,0.06); padding: 1px 5px; border-radius: 5px;
+  }
+
+  /* Gallery */
+  .gallery {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px; margin-top: 12px;
+  }
+  .media-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; box-shadow: var(--shadow-sm);
+  }
+  .media-card img { width: 100%; display: block; aspect-ratio: 1 / 1; object-fit: cover; }
+  .media-card .cap { padding: 8px 10px; font-size: 12px; }
+
+  /* Modal & Toast */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(15, 23, 42, 0.36); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 500px; background: #fff;
+    border-radius: 18px; padding: 20px 22px; box-shadow: var(--shadow-md);
+  }
+  .modal h3 { font-size: 17px; margin-bottom: 12px; }
+  .form-row { margin-bottom: 11px; }
+  .form-row label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+  .form-row input, .form-row select, .form-row textarea { width: 100%; }
+
+  #toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 90;
+    max-width: 440px; padding: 11px 16px; border-radius: 12px;
+    font-size: 13px; font-weight: 600; color: #fff; background: #1d1d1f;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+    opacity: 0; transform: translateY(12px); pointer-events: none; transition: all .22s;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.ok { background: #15803d; }
+  #toast.err { background: #b91c1c; }
+
+  .scene-line { padding: 5px 8px; border-radius: 8px; margin-bottom: 4px; font-size: 13px; }
+  .scene-line.dlg { background: #f8fafc; border-left: 3px solid #6366f1; }
+  .scene-line.tag { color: var(--blue); font-weight: 600; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">剧</div>
+    <div>
+      <h1>剧坊 Studio · AI 短剧可视化生产流水线</h1>
+      <p>把开发者 12-Skill CLI 改造成非技术团队可点按钮跑通、带质量红绿灯与扣费审批门禁的交付系统</p>
+    </div>
+  </div>
+  <div class="top-controls">
+    <select id="projectSelect" title="切换短剧项目"></select>
+    <button class="btn" onclick="openNewModal()">＋ 新建短剧</button>
+    <div class="seg" title="切换角色以演示 403 越权拦截与制片人扣费审批">
+      <button id="roleCreator" class="active" onclick="setRole('creator')">编剧 / 导演</button>
+      <button id="roleProducer" onclick="setRole('producer')">制片人（审批权）</button>
+    </div>
+    <span id="llmBadge" class="pill pill-gray">检测模型...</span>
+    <button class="btn" onclick="resetDemo()" title="仅制片人可重置演示项目">重置演示</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="rail">
+    <div class="rail-title">
+      <span>8 步生产状态机</span>
+      <span id="epBadge" class="pill pill-blue">EP001</span>
+    </div>
+    <div id="railSteps"></div>
+    <div class="rail-kpi">
+      <div class="kpi-box"><div class="k">镜头 / 时长</div><div class="v" id="kpiShots">-</div></div>
+      <div class="kpi-box"><div class="k">硬门禁报错</div><div class="v" id="kpiErr">-</div></div>
+      <div class="kpi-box"><div class="k">累计投入</div><div class="v" id="kpiSpend">¥0</div></div>
+      <div class="kpi-box"><div class="k">防误扣拦截</div><div class="v" id="kpiBlocked">0</div></div>
+    </div>
+  </aside>
+
+  <main class="panel" id="mainPanel">
+    <div style="padding:40px;text-align:center;color:var(--text-3)">正在加载短剧流水线工作台...</div>
+  </main>
+</div>
+
+<!-- New Project Modal -->
+<div class="modal-mask" id="newModal">
+  <div class="modal">
+    <h3>新建 AI 短剧项目（调用 project_tool.py 初始化）</h3>
+    <div class="form-row">
+      <label>项目英文 ID（字母/数字/下划线）</label>
+      <input type="text" id="npId" placeholder="例如：minnan_tea_mystery" />
+    </div>
+    <div class="form-row">
+      <label>剧名</label>
+      <input type="text" id="npTitle" placeholder="例如：安溪茶楼迷局" />
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+      <div class="form-row">
+        <label>画幅</label>
+        <select id="npRatio"><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 横屏</option></select>
+      </div>
+      <div class="form-row">
+        <label>制作形态</label>
+        <select id="npForm">
+          <option value="实拍">实拍</option>
+          <option value="国漫二次元">国漫二次元</option>
+          <option value="二维动态漫">二维动态漫</option>
+          <option value="风格化三维">风格化三维</option>
+          <option value="水墨笔触">水墨笔触</option>
+          <option value="Q版表达">Q版表达</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>单集秒数</label>
+        <input type="number" id="npSec" value="45" min="15" max="300" />
+      </div>
+    </div>
+    <div class="form-row">
+      <label>核心创意梗概（将注入第一集剧本生成）</label>
+      <textarea id="npPremise" rows="3" placeholder="一句话说清主角、冲突和反转钩子..."></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button class="btn" onclick="closeNewModal()">取消</button>
+      <button class="btn btn-primary" onclick="createProjectSubmit()">创建并进入流水线</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const state = {
+  config: null,
+  projects: [],
+  projectId: 'chaoxi_pawnshop',
+  episodeId: 'EP001',
+  role: 'creator',
+  activeTab: 'screenplay', // screenplay | assets | storyboard | image_prompts | video_prompts | review | cost_gate | delivery
+  viewMode: 'cards', // cards | raw
+  episodeData: null,
+  batches: [],
+  audit: null,
+  lastExport: null,
+  busy: false,
+  timerHandle: null,
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + (type === 'ok' ? 'ok' : type === 'err' ? 'err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = ''; }, 3600);
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json', 'X-User-Role': state.role }, opts.headers || {});
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  let body = null;
+  try { body = await res.json(); } catch (_) {}
+  if (!res.ok) {
+    const detail = (body && (body.detail || body.message)) || ('HTTP ' + res.status);
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+
+function setRole(role) {
+  state.role = role;
+  document.getElementById('roleCreator').classList.toggle('active', role === 'creator');
+  document.getElementById('roleProducer').classList.toggle('active', role === 'producer');
+  toast(role === 'producer' ? '已切换为【制片人】：拥有扣费预算批准与演示重置权限' : '已切换为【编剧 / 导演】：可编辑生成与提审，无权批准扣费', 'ok');
+  // Only the cost-gate / delivery views depend on role; never re-render (and wipe) an in-progress editor
+  if (['cost_gate', 'delivery'].includes(state.activeTab)) renderMain();
+}
+
+async function boot() {
+  try {
+    state.config = await api('/api/config');
+    const badge = document.getElementById('llmBadge');
+    if (state.config.llm_mode === 'live') {
+      badge.className = 'pill pill-green';
+      badge.textContent = 'LIVE · ' + state.config.llm_model;
+    } else {
+      badge.className = 'pill pill-blue';
+      badge.textContent = 'Mock 离线零成本模式';
+    }
+    await loadProjects();
+    await refreshAll();
+  } catch (e) {
+    toast('初始化失败：' + e.message, 'err');
+  }
+}
+
+async function loadProjects() {
+  const res = await api('/api/projects');
+  state.projects = res.projects || [];
+  const sel = document.getElementById('projectSelect');
+  sel.innerHTML = state.projects.map(p =>
+    `<option value="${esc(p.project_id)}">《${esc(p.title)}》(${esc(p.form)} · ${esc(p.aspect_ratio)})</option>`
+  ).join('');
+  if (state.projects.length && !state.projects.some(p => p.project_id === state.projectId)) {
+    state.projectId = state.projects[0].project_id;
+  }
+  sel.value = state.projectId;
+  sel.onchange = async () => {
+    if (!discardOk()) { sel.value = state.projectId; return; }
+    state.projectId = sel.value;
+    state.lastExport = null;
+    await refreshAll();
+  };
+}
+
+async function refreshAll() {
+  const [ep, batchesRes, auditRes] = await Promise.all([
+    api(`/api/projects/${state.projectId}/episodes/${state.episodeId}`),
+    api(`/api/batches?project_id=${state.projectId}`),
+    api(`/api/audit?project_id=${state.projectId}`),
+  ]);
+  state.episodeData = ep;
+  state.batches = batchesRes.batches || [];
+  state.audit = auditRes;
+  renderRail();
+  renderMain();
+}
+
+function renderRail() {
+  const ep = state.episodeData;
+  if (!ep) return;
+  const gate = ep.quality_gate;
+  const stageMap = Object.fromEntries((ep.stages || []).map(s => [s.key, s]));
+  const hasExecuted = state.batches.some(b => b.status === 'executed');
+  const hasPending = state.batches.some(b => b.status === 'pending_approval');
+
+  const railItems = [
+    { key: 'screenplay', num: '01', name: '剧本创作', sub: '剧本.md', st: stageMap.screenplay?.status || 'pending' },
+    { key: 'assets', num: '02', name: '视觉设定与连戏锁', sub: '视觉设定.md', st: stageMap.assets?.status || 'pending' },
+    { key: 'storyboard', num: '03', name: '分镜与首尾帧', sub: '分镜.md', st: stageMap.storyboard?.status || 'pending' },
+    { key: 'image_prompts', num: '04', name: '设定图提示词', sub: '图片提示词.md', st: stageMap.image_prompts?.status || 'pending' },
+    { key: 'video_prompts', num: '05', name: '视频动态提示词', sub: '视频提示词.md', st: stageMap.video_prompts?.status || 'pending' },
+    { key: 'review', num: '06', name: '质量门禁红绿灯', sub: gate.error_count ? `${gate.error_count} 项阻断` : '硬门禁绿灯', st: gate.error_count ? 'error' : (gate.warning_count ? 'warning' : (gate.present_docs.length ? 'done' : 'pending')) },
+    { key: 'cost_gate', num: '07', name: '扣费审批与出片台', sub: hasExecuted ? '已出片预览' : (hasPending ? '待制片审批' : 'HITL 预算锁'), st: hasExecuted ? 'done' : (hasPending ? 'warning' : 'pending') },
+    { key: 'delivery', num: '08', name: '交付验包与审计', sub: state.lastExport?.verified ? 'SHA-256 通过' : 'Export & Verify', st: state.lastExport?.verified ? 'done' : 'pending' },
+  ];
+
+  document.getElementById('railSteps').innerHTML = railItems.map(it => `
+    <div class="step-item ${state.activeTab === it.key ? 'active' : ''}" onclick="switchTab('${it.key}')">
+      <div class="step-num">${it.num}</div>
+      <div class="step-meta">
+        <div class="step-name">${esc(it.name)}</div>
+        <div class="step-sub">${esc(it.sub)}</div>
+      </div>
+      <span class="dot dot-${it.st}"></span>
+    </div>
+  `).join('');
+
+  const m = (ep.structured && ep.structured.metrics) || {};
+  document.getElementById('kpiShots').textContent = `${m.shots || 0}镜 / ${Math.round(m.seconds || 0)}s`;
+  const errEl = document.getElementById('kpiErr');
+  errEl.textContent = String(gate.error_count || 0);
+  errEl.style.color = gate.error_count ? 'var(--red)' : 'var(--green)';
+  const sum = (state.audit && state.audit.summary) || {};
+  document.getElementById('kpiSpend').textContent = '¥' + Number(sum.total_spend_cny || 0).toFixed(2);
+  document.getElementById('kpiBlocked').textContent = String(sum.blocked_stale_batches || 0);
+}
+
+function hasUnsavedEdit() {
+  const editor = document.getElementById('rawEditor');
+  if (!editor || !state.episodeData) return false;
+  const stage = state.episodeData.stages.find(s => s.key === state.activeTab);
+  if (!stage) return false;
+  const saved = state.episodeData.documents[stage.doc_name] || '';
+  return editor.value.trim() !== saved.trim();
+}
+
+function discardOk() {
+  return !hasUnsavedEdit() || confirm('当前 Markdown 有未保存的修改，确定放弃吗？');
+}
+
+function setViewMode(mode) {
+  if (!discardOk()) return;
+  state.viewMode = mode;
+  renderMain();
+}
+
+function switchTab(tab, forceMode) {
+  if (!discardOk()) return;
+  state.activeTab = tab;
+  if (forceMode) state.viewMode = forceMode;
+  renderRail();
+  renderMain();
+}
+
+function renderMain() {
+  const panel = document.getElementById('mainPanel');
+  if (!state.episodeData) return;
+  const tab = state.activeTab;
+  if (['screenplay', 'assets', 'storyboard', 'image_prompts', 'video_prompts'].includes(tab)) {
+    panel.innerHTML = renderCreativeStage(tab);
+  } else if (tab === 'review') {
+    panel.innerHTML = renderReviewStage();
+  } else if (tab === 'cost_gate') {
+    panel.innerHTML = renderCostGateStage();
+  } else {
+    panel.innerHTML = renderDeliveryStage();
+  }
+}
+
+function renderCreativeStage(stageKey) {
+  const stage = state.episodeData.stages.find(s => s.key === stageKey);
+  const raw = state.episodeData.documents[stage.doc_name] || '';
+  const gate = state.episodeData.quality_gate;
+  const docErrors = gate.errors.filter(e => e.doc_name === stage.doc_name);
+
+  let cardsHtml = '';
+  if (!raw) {
+    cardsHtml = `<div class="card" style="text-align:center;padding:34px;color:var(--text-3)">
+      尚未生成 <b>${esc(stage.doc_name)}</b>，点击上方 <b>「✨ AI 生成本环节」</b> 按钮即可按 short-drama 规范自动产出。
+    </div>`;
+  } else if (state.viewMode === 'raw') {
+    cardsHtml = `
+      <div class="editor-wrap">
+        <textarea id="rawEditor">${esc(raw)}</textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
+          <span style="font-size:12px;color:var(--text-3)">直接编辑标准 Markdown，点击保存后会立刻运行 <code>creator_markdown_check.py</code> 实时校验，并自动触发下游扣费审批单的 SHA-256 指纹检测。</span>
+          <button class="btn btn-primary" onclick="saveCurrentDoc('${esc(stage.doc_name)}')">💾 保存并立即质检</button>
+        </div>
+      </div>`;
+  } else {
+    cardsHtml = renderStructuredCards(stageKey);
+  }
+
+  const demoBreakBtn = stageKey === 'storyboard'
+    ? `<button class="btn btn-amber" onclick="injectBrokenShot()" title="演示确定性红绿灯：故意把一个分镜引用改为不存在的 IMG ID">🧪 演练门禁拦截（模拟写错 ID）</button>`
+    : '';
+
+  return `
+    <div class="panel-head">
+      <div>
+        <h2>${esc(stage.label)} <span class="pill pill-gray" style="vertical-align:middle;margin-left:6px">${esc(stage.doc_name)}</span></h2>
+        <div class="desc">对应底层技能：<code>${esc(stage.skill)}</code> ｜ 剧名：《${esc(state.episodeData.project.title)}》(${esc(state.episodeData.project.form)} · ${esc(state.episodeData.project.aspect_ratio)})</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        ${demoBreakBtn}
+        <div class="seg">
+          <button class="${state.viewMode==='cards'?'active':''}" onclick="setViewMode('cards')">结构化卡片</button>
+          <button class="${state.viewMode==='raw'?'active':''}" onclick="setViewMode('raw')">Markdown 原文</button>
+        </div>
+      </div>
+    </div>
+
+    ${docErrors.length ? `
+      <div class="gate-banner gate-block">
+        <div><b>⛔ 本文档存在 ${docErrors.length} 项确定性硬门禁阻断：</b>${esc(docErrors[0].message)}</div>
+        <button class="btn btn-danger" onclick="switchTab('review')">查看全部门禁诊断 →</button>
+      </div>` : ''}
+
+    <div class="gen-bar">
+      <input type="text" id="genInstruction" placeholder="可选：输入本环节导演修改意见（如：强化结尾反转 / 改冷蓝光影）..." />
+      <select id="genMode" title="选择生成模式">
+        <option value="auto">默认模式（${esc(state.config?.llm_mode || 'mock')}）</option>
+        <option value="mock">离线极速模板（0 成本）</option>
+        <option value="live">真实大模型 Live</option>
+      </select>
+      <button class="btn btn-primary" id="genBtn" onclick="runGenerate('${stageKey}')">✨ AI 生成 / 重写本环节</button>
+      <button class="btn" onclick="restorePrev('${esc(stage.doc_name)}')" title="每次覆盖前都会自动留档上一版，可来回切换">↩ 恢复上一版</button>
+    </div>
+
+    ${cardsHtml}
+  `;
+}
+
+function renderStructuredCards(stageKey) {
+  const st = state.episodeData.structured || {};
+  if (stageKey === 'screenplay') {
+    const scenes = (st.script && st.script.scenes) || [];
+    if (!scenes.length) return `<div class="card">已加载文本，可切「Markdown 原文」查看。</div>`;
+    return scenes.map(sc => `
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-hd">
+          <div class="card-title">${esc(sc.id)} · ${esc(sc.place || '')}</div>
+          <span class="pill pill-blue">${esc(sc.space || '')} · ${esc(sc.time || '')}</span>
+        </div>
+        ${(sc.blocks || []).map(ln => {
+          if (ln.k === 'line') {
+            return `<div class="scene-line dlg"><b>${esc(ln.who)}</b>${ln.paren ? `（${esc(ln.paren)}）` : ''}：${esc(ln.text)}</div>`;
+          }
+          if (ln.k === 'tag') {
+            return `<div class="scene-line tag">[${esc(ln.tag)}] ${esc(ln.text).replace(/\n/g, '<br/>')}</div>`;
+          }
+          return `<div class="scene-line">${esc(ln.text).replace(/\n/g, '<br/>')}</div>`;
+        }).join('')}
+      </div>
+    `).join('');
+  }
+
+  if (stageKey === 'assets') {
+    const settingsObj = st.settings || {};
+    const items = settingsObj.items || [];
+    const eraText = typeof settingsObj.era === 'string'
+      ? settingsObj.era
+      : ((settingsObj.era && settingsObj.era.period) || '未声明');
+    const allLocks = [];
+    items.forEach(it => (it.locks || []).forEach(lk => allLocks.push(lk)));
+    return `
+      <div class="card" style="margin-bottom:12px;background:#f8fafc">
+        <div class="kv"><b>制作形态：</b>${esc(settingsObj.form || '未声明')}</div>
+        <div class="kv"><b>时代与光影基准：</b>${esc(eraText)}</div>
+        <div class="kv"><b>跨镜连戏锁（LOCK）：</b>${allLocks.length ? allLocks.map(l => `<span class="pill pill-blue" style="margin:2px 5px 2px 0">${esc(l.id)} · ${esc(l.surface || l.name || '')}</span>`).join('') : '无'}</div>
+      </div>
+      <div class="card-grid">
+        ${items.map(en => {
+          const f = en.fields || {};
+          const locks = en.locks || [];
+          return `
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">${esc(en.name)}</div>
+              <span class="pill pill-gray">${esc(en.cat)}</span>
+            </div>
+            ${f['外观特征'] ? `<div class="kv"><b>外观特征：</b>${esc(f['外观特征'])}</div>` : ''}
+            ${f['本集状态'] ? `<div class="kv"><b>本集状态：</b>${esc(f['本集状态'])}</div>` : ''}
+            ${f['角色声线'] ? `<div class="kv"><b>角色声线：</b>${esc(f['角色声线'])}</div>` : ''}
+            ${locks.length ? `<div class="kv" style="margin-top:6px">${locks.map(l => {
+              const scopeTxt = l.scope || (l.shots && l.shots.length ? l.shots.join(' / ') : '');
+              return `<span class="pill pill-blue">🔒 ${esc(l.id)}${scopeTxt ? '（' + esc(scopeTxt) + '）' : ''}</span>`;
+            }).join(' ')}</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  if (stageKey === 'storyboard') {
+    const shots = (st.board && st.board.shots) || [];
+    return `<div class="card-grid">${shots.map(sh => `
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">${esc(sh.id)} · ${esc(sh.title)}</div>
+          <span class="pill pill-blue">${esc(sh.sec || '?')}s · ${esc(sh.scale || '中景')}</span>
+        </div>
+        <div class="kv"><b>场次：</b><code>${esc(sh.scene)}</code> ｜ <b>运镜：</b>${esc(sh.move || '')}</div>
+        <div class="kv"><b>目的：</b>${esc(sh.purpose || '')}</div>
+        <div class="kv"><b>起点 → 终点：</b>${esc(sh.start || '')} → ${esc(sh.end || '')}</div>
+        <div class="prompt-box"><b>首帧提示词：</b>\n${esc(sh.keyframe || '')}</div>
+      </div>
+    `).join('')}</div>`;
+  }
+
+  if (stageKey === 'image_prompts') {
+    const imgs = st.images || [];
+    return `<div class="card-grid">${imgs.map(im => `
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">${esc(im.id)} · ${esc(im.title)}</div>
+          <span class="pill pill-green">设定图</span>
+        </div>
+        <div class="kv"><b>参考：</b>${esc(im.ref || '无')}</div>
+        <div class="kv"><b>用途：</b>${esc(im.use || '')}</div>
+        <div class="prompt-box">${esc(im.prompt || '')}</div>
+      </div>
+    `).join('')}</div>`;
+  }
+
+  if (stageKey === 'video_prompts') {
+    const mots = st.motions || [];
+    return `<div class="card-grid">${mots.map(mo => `
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">${esc(mo.id)} · ${esc(mo.title)}</div>
+          <span class="pill pill-blue">${esc(mo.sec || '?')}s · ${esc(mo.mode || '文生视频')}</span>
+        </div>
+        <div class="kv"><b>对应分镜：</b><code>${esc(mo.shot)}</code></div>
+        <div class="kv"><b>动作过程：</b>${esc(mo.chain || '')}</div>
+        <div class="prompt-box">${esc(mo.prompt || '')}</div>
+      </div>
+    `).join('')}</div>`;
+  }
+  return '';
+}
+
+function renderReviewStage() {
+  const gate = state.episodeData.quality_gate;
+  const reviewMd = state.episodeData.documents['审稿意见.md'] || '';
+  const bannerClass = gate.error_count ? 'gate-block' : (gate.warning_count ? 'gate-warn' : 'gate-pass');
+  const headline = gate.error_count
+    ? `⛔ 硬门禁阻断：发现 ${gate.error_count} 项确定性 ERROR（已锁定扣费出片，必须修复）`
+    : (gate.warning_count
+      ? `🟡 硬门禁通过（0 ERROR），有 ${gate.warning_count} 项软提醒可复核`
+      : `✅ 全部硬/软门禁绿灯通过（0 ERROR · 0 WARNING），可放行进入扣费审批`);
+
+  const docToStage = { '剧本.md':'screenplay', '视觉设定.md':'assets', '分镜.md':'storyboard', '图片提示词.md':'image_prompts', '视频提示词.md':'video_prompts' };
+
+  return `
+    <div class="panel-head">
+      <div>
+        <h2>确定性质量门禁红绿灯 & 连戏审稿</h2>
+        <div class="desc">直接调用底层 <code>creator_markdown_check.py</code> 校验跨文档编号、时长算术、连戏锁与路径安全；硬门禁未过绝不允许进入扣费环节。</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onclick="recheckQuality()">🔄 立即重新全量质检</button>
+        <button class="btn btn-primary" id="reviewGenBtn" onclick="runGenerate('review', this)">✨ 生成/刷新连戏审稿意见</button>
+      </div>
+    </div>
+
+    <div class="gate-banner ${bannerClass}">
+      <div><b>${headline}</b><div style="font-size:12px;margin-top:3px">已就绪文档：${gate.present_docs.join(' / ') || '无'}${gate.missing_docs.length ? ' ｜ 缺失：' + gate.missing_docs.join(' / ') : ''}</div></div>
+      ${gate.error_count === 0 ? `<button class="btn btn-green" onclick="switchTab('cost_gate')">前往扣费审批出片 →</button>` : ''}
+    </div>
+
+    ${gate.errors.map(e => `
+      <div class="diag-item is-err">
+        <div>
+          <span class="pill pill-red">${esc(e.id)} · ERROR</span>
+          <b style="margin-left:6px">${esc(e.doc_name)}</b> ${e.entry_id ? `<code>${esc(e.entry_id)}</code>` : ''}
+          <div style="margin-top:4px;font-size:13px">${esc(e.message)}</div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:2px">💡 ${esc(e.fix_hint)}</div>
+        </div>
+        <button class="btn" onclick="switchTab('${docToStage[e.doc_name] || 'storyboard'}', 'raw')">定位到文档修复 →</button>
+      </div>
+    `).join('')}
+
+    ${gate.warnings.map(w => `
+      <div class="diag-item is-warn">
+        <div>
+          <span class="pill pill-amber">${esc(w.id)} · WARNING</span>
+          <b style="margin-left:6px">${esc(w.doc_name)}</b>
+          <div style="margin-top:4px;font-size:13px">${esc(w.message)}</div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:2px">💡 ${esc(w.fix_hint)}</div>
+        </div>
+        <button class="btn" onclick="switchTab('${docToStage[w.doc_name] || 'assets'}', 'raw')">查看文档 →</button>
+      </div>
+    `).join('')}
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-hd"><div class="card-title">独立连戏审稿意见（审稿意见.md）</div><span class="pill pill-blue">short-drama-review</span></div>
+      <pre style="white-space:pre-wrap;font:13px/1.65 inherit;color:var(--text-2)">${esc(reviewMd || '暂未生成审稿意见，点击右上角按钮一键生成。')}</pre>
+    </div>
+  `;
+}
+
+function renderCostGateStage() {
+  const gate = state.episodeData.quality_gate;
+  const pricing = state.config?.pricing || { image_unit_cost_cny: 0.6, video_per_sec_cost_cny: 0.55 };
+
+  const statusPill = (b) => {
+    if (b.status === 'executed') return `<span class="pill pill-green">已执行出片</span>`;
+    if (b.status === 'approved') return `<span class="pill pill-blue">制片已批准 · 待执行</span>`;
+    if (b.status === 'rejected') return `<span class="pill pill-gray">已驳回</span>`;
+    if (b.status === 'invalidated_stale') return `<span class="pill pill-red">指纹漂移 · 已作废</span>`;
+    if (b.status === 'executing') return `<span class="pill pill-blue">执行中</span>`;
+    if (b.status === 'failed') return `<span class="pill pill-red">执行失败</span>`;
+    return `<span class="pill pill-amber">待制片人审批</span>`;
+  };
+
+  return `
+    <div class="panel-head">
+      <div>
+        <h2>多模态扣费审批与出片台（HITL Cost Gate）</h2>
+        <div class="desc">严格落实「预览算账 → 制片人审批 → 执行前复核 SHA-256 指纹」三段式防误扣费门禁；任何提示词改动都会自动作废旧审批。</div>
+      </div>
+      <span class="pill ${state.role==='producer'?'pill-green':'pill-amber'}">当前角色：${state.role==='producer'?'制片人（可审批）':'编剧/导演（点批准将触发 403）'}</span>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;background:#f8fafc">
+      <div class="card-hd">
+        <div class="card-title">第 1 步：生成本集扣费预算预览单</div>
+        <span style="font-size:12px;color:var(--text-3)">单价参考：图片 ¥${pricing.image_unit_cost_cny}/张 · 视频 ¥${pricing.video_per_sec_cost_cny}/秒</span>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0 12px;font-size:13px">
+        <label><input type="checkbox" id="cbImg" checked /> 设定图（IMG-*）</label>
+        <label><input type="checkbox" id="cbKf" checked /> 分镜首帧（SHOT-*）</label>
+        <label><input type="checkbox" id="cbVid" checked /> 动态视频镜头（MOTION-*）</label>
+        <select id="selProvider">
+          <option value="dreamina-adapter-sim">即梦 / Seedance 适配器（安全本地模拟出图）</option>
+          <option value="kling-adapter-sim">可灵适配器（安全本地模拟出图）</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="prepareBatchAction()" ${(gate.error_count || !gate.all_five_present) ? 'disabled' : ''}>
+        📋 计算预算并生成 SHA-256 锁定审批单
+      </button>
+      ${gate.error_count ? `<span style="margin-left:10px;font-size:12px;color:var(--red)">⛔ 当前有 ${gate.error_count} 项硬门禁 ERROR，必须先修复才能提交扣费单！</span>` : ''}
+      ${(!gate.error_count && !gate.all_five_present) ? `<span style="margin-left:10px;font-size:12px;color:var(--amber)">⚠️ 请先补齐全部 5 份创作文档（缺失：${esc(gate.missing_docs.join(' / '))}）后再生成扣费单。</span>` : ''}
+    </div>
+
+    ${state.batches.length === 0 ? `<div class="card" style="text-align:center;color:var(--text-3);padding:28px">暂无审批批次，请先点击上方按钮生成本集扣费预览单。</div>` : ''}
+
+    ${state.batches.map(b => `
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-hd">
+          <div>
+            <span class="card-title">${esc(b.batch_id)}</span>
+            <span style="margin-left:8px">${statusPill(b)}</span>
+            ${b.status === 'executed'
+              ? `<span class="pill pill-green" style="margin-left:6px">✅ 执行时指纹已核验 (${esc(b.prompt_fingerprint.slice(0,8))})</span>`
+              : (!['pending_approval', 'approved'].includes(b.status)
+                ? `<span class="pill pill-gray" style="margin-left:6px">归档指纹 (${esc(b.prompt_fingerprint.slice(0,8))})</span>`
+                : (b.fingerprint_valid
+                  ? `<span class="pill pill-green" style="margin-left:6px">🔒 提示词指纹一致 (${esc(b.prompt_fingerprint.slice(0,8))})</span>`
+                  : `<span class="pill pill-red" style="margin-left:6px">⚠️ 提示词已被修改！执行将触发 409 防误扣费拦截</span>`))}
+          </div>
+          <div style="font-size:16px;font-weight:800;color:var(--blue)">预估 ¥${Number(b.estimated_cost_cny).toFixed(2)}</div>
+        </div>
+        <div class="kv">
+          <b>确认令牌：</b><code>${esc(b.confirmation_code)}</code> ｜
+          <b>条目数：</b>${b.item_count} 项 ｜
+          <b>适配器：</b>${esc(b.provider)}
+          ${b.decided_by ? ` ｜ <b>审批人：</b>${esc(b.decided_by)} (${esc(b.decided_at)})` : ''}
+        </div>
+        ${b.decision_note ? `<div class="kv" style="color:var(--red)"><b>备注：</b>${esc(b.decision_note)}</div>` : ''}
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          ${b.status === 'pending_approval' ? `
+            <button class="btn btn-green" onclick="decideBatchAction('${b.batch_id}','approved')">✅ 制片人批准扣费</button>
+            <button class="btn btn-danger" onclick="decideBatchAction('${b.batch_id}','rejected')">❌ 驳回批次</button>
+          ` : ''}
+          ${b.status === 'approved' ? `
+            <button class="btn btn-primary" onclick="executeBatchAction('${b.batch_id}')">🚀 复核 SHA-256 指纹并执行出片</button>
+          ` : ''}
+        </div>
+
+        <details ${b.status !== 'executed' ? 'open' : ''}>
+          <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:8px">展开本批 ${b.item_count} 项明细清单</summary>
+          <table>
+            <thead><tr><th>编号</th><th>类型</th><th>标题</th><th>估算费</th><th>提示词摘要</th></tr></thead>
+            <tbody>
+              ${b.items.map(it => `<tr>
+                <td style="white-space:nowrap"><code>${esc(it.entry_id)}</code></td>
+                <td style="white-space:nowrap">${esc(it.kind_label)}</td>
+                <td style="white-space:nowrap">${esc(it.title)}</td>
+                <td style="white-space:nowrap">¥${Number(it.unit_cost_cny).toFixed(2)}</td>
+                <td style="color:var(--text-2)">${esc((it.prompt||'').slice(0,68))}...</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </details>
+
+        ${b.status === 'executed' ? `
+          <div style="margin-top:12px">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">🎬 已产出受控预览资产（已写入 <code>剧集/${esc(b.episode_id)}/制作成果/</code>，可一键打包验包）</div>
+            <div class="gallery">
+              ${b.items.map(it => `
+                <div class="media-card">
+                  <img src="${esc(it.preview_url)}?t=${Date.now()}" alt="${esc(it.entry_id)}" loading="lazy" />
+                  <div class="cap"><b>${esc(it.entry_id)}</b> · ${esc(it.kind_label)}<div style="color:var(--text-3)">¥${Number(it.unit_cost_cny).toFixed(2)}</div></div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `).join('')}
+  `;
+}
+
+function renderDeliveryStage() {
+  const sum = (state.audit && state.audit.summary) || {};
+  const logs = (state.audit && state.audit.logs) || [];
+  const exp = state.lastExport;
+
+  return `
+    <div class="panel-head">
+      <div>
+        <h2>一键交付打包（SHA-256 验包）& 成本审计台账</h2>
+        <div class="desc">调用底层 <code>project_tool.py export --manifest</code> 与 <code>verify</code> 自动剥离内部缓存与密钥并生成 SHA-256 校验清单。</div>
+      </div>
+      <button class="btn btn-primary" onclick="exportVerifyAction()">📦 一键导出交付包并运行 SHA-256 验包</button>
+    </div>
+
+    ${exp ? `
+      <div class="gate-banner ${exp.verified ? 'gate-pass' : 'gate-block'}">
+        <div>
+          <b>${exp.verified ? '✅ SHA-256 完整性验包通过（VERIFY OK）' : '⛔ 验包异常'}</b>
+          <div style="font-size:12px;margin-top:3px">交付目录：<code>${esc(exp.export_dir)}</code> ｜ 含 ${exp.file_count} 份受控交付文件（已自动隔离 <code>.short-drama/</code> 与凭据）</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-hd"><div class="card-title">manifest.json & checksums.sha256 明细</div><span class="pill pill-green">${exp.file_count} 文件已签名</span></div>
+        <table>
+          <thead><tr><th>交付相对路径</th><th>SHA-256 摘要</th></tr></thead>
+          <tbody>
+            ${exp.checksums.map(c => `<tr><td><code>${esc(c.file)}</code></td><td><code>${esc(c.sha256.slice(0,24))}...</code></td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : `<div class="card" style="margin-bottom:16px;color:var(--text-3);text-align:center;padding:24px">点击右上角 <b>「📦 一键导出交付包并运行 SHA-256 验包」</b>，即可验证当前剧集五文档与制作成果的交付完整性。</div>`}
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px">
+      <div class="kpi-box"><div class="k">LLM 文本生成成本</div><div class="v">¥${Number(sum.llm_cost_cny||0).toFixed(4)}</div></div>
+      <div class="kpi-box"><div class="k">多模态实耗出片费</div><div class="v">¥${Number(sum.media_cost_cny||0).toFixed(2)}</div></div>
+      <div class="kpi-box"><div class="k">待审批预算锁定</div><div class="v">¥${Number(sum.pending_budget_cny||0).toFixed(2)}</div></div>
+      <div class="kpi-box"><div class="k">防误扣费作废次数</div><div class="v" style="color:var(--red)">${sum.blocked_stale_batches||0}</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><div class="card-title">全链路操作与成本审计台账</div><span class="pill pill-gray">最近 ${logs.length} 条</span></div>
+      <table>
+        <thead><tr><th>时间 (UTC)</th><th>角色</th><th>动作</th><th>详情</th><th>费用</th></tr></thead>
+        <tbody>
+          ${logs.map(l => `<tr>
+            <td style="white-space:nowrap;color:var(--text-3)">${esc(l.created_at)}</td>
+            <td><span class="pill ${l.actor_role==='producer'?'pill-green':'pill-gray'}">${esc(l.actor_role)}</span></td>
+            <td><code>${esc(l.action)}</code></td>
+            <td>${esc(l.detail)}</td>
+            <td style="white-space:nowrap">${Number(l.cost_cny)>0 ? '¥'+Number(l.cost_cny).toFixed(4) : '-'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function runGenerate(stageKey, triggerBtn) {
+  if (state.busy) return;
+  if (!discardOk()) return;
+  state.busy = true;
+  const btn = triggerBtn || document.getElementById('genBtn');
+  const origLabel = btn ? btn.textContent : '✨ AI 生成 / 重写本环节';
+  const t0 = Date.now();
+  const instruction = document.getElementById('genInstruction')?.value || '';
+  const mode = document.getElementById('genMode')?.value || 'auto';
+  if (btn) {
+    btn.disabled = true;
+    state.timerHandle = setInterval(() => {
+      btn.textContent = `⏳ 正在生成 (${((Date.now()-t0)/1000).toFixed(1)}s)...`;
+    }, 100);
+  }
+  try {
+    const res = await api(`/api/projects/${state.projectId}/episodes/${state.episodeId}/generate/${stageKey}`, {
+      method: 'POST',
+      body: JSON.stringify({ instruction, mode }),
+    });
+    const note = res.fallback_reason ? `（${res.fallback_reason}）` : '';
+    toast(`已生成 ${res.doc_name} [${res.used_mode}/${res.model_used}, ${res.latency_ms}ms]${note} ｜ 旧版已留档，可点「↩ 恢复上一版」`, 'ok');
+    await refreshAll();
+  } catch (e) {
+    toast('生成失败：' + e.message, 'err');
+  } finally {
+    state.busy = false;
+    clearInterval(state.timerHandle);
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = origLabel; }
+  }
+}
+
+async function saveCurrentDoc(docName) {
+  const val = document.getElementById('rawEditor')?.value ?? '';
+  try {
+    const res = await api(`/api/projects/${state.projectId}/episodes/${state.episodeId}/docs/${encodeURIComponent(docName)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content: val }),
+    });
+    toast(`已保存 ${docName}｜实时门禁：${res.quality_gate.error_count} ERROR / ${res.quality_gate.warning_count} WARNING`, res.quality_gate.error_count ? 'err' : 'ok');
+    await refreshAll();
+  } catch (e) {
+    toast('保存失败：' + e.message, 'err');
+  }
+}
+
+async function restorePrev(docName) {
+  if (!discardOk()) return;
+  try {
+    const res = await api(`/api/projects/${state.projectId}/episodes/${state.episodeId}/docs/${encodeURIComponent(docName)}/restore`, { method: 'POST' });
+    toast(`已恢复 ${docName} 至上一版｜实时门禁：${res.quality_gate.error_count} ERROR`, res.quality_gate.error_count ? 'err' : 'ok');
+    await refreshAll();
+  } catch (e) {
+    toast('恢复失败：' + e.message, 'err');
+  }
+}
+
+async function injectBrokenShot() {
+  const cur = state.episodeData.documents['分镜.md'] || '';
+  if (!cur.trim()) {
+    toast('请先生成分镜.md 再演练门禁拦截', 'err');
+    return;
+  }
+  if (cur.includes('IMG-BROKEN-ID-404')) {
+    toast('当前分镜已处于模拟报错状态，请查看左侧红灯或点「AI 重写」恢复', 'err');
+    return;
+  }
+  const broken = /IMG-[A-Z0-9-]+/.test(cur)
+    ? cur.replace(/IMG-[A-Z0-9-]+/, 'IMG-BROKEN-ID-404')
+    : cur.replace(/-\s*图片提示词项：[^\n]*/, '- 图片提示词项：IMG-BROKEN-ID-404《演练缺失设定图》（控制：测试）');
+  try {
+    const res = await api(`/api/projects/${state.projectId}/episodes/${state.episodeId}/docs/${encodeURIComponent('分镜.md')}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content: broken }),
+    });
+    toast(`已模拟注入悬空编号！门禁立即捕获 ${res.quality_gate.error_count} 项 ERROR 并锁死扣费出片`, 'err');
+    await refreshAll();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function recheckQuality() {
+  if (!discardOk()) return;
+  await refreshAll();
+  toast('已完成全量确定性门禁复检', 'ok');
+}
+
+async function prepareBatchAction() {
+  try {
+    const b = await api(`/api/projects/${state.projectId}/episodes/${state.episodeId}/batches/prepare`, {
+      method: 'POST',
+      body: JSON.stringify({
+        include_images: document.getElementById('cbImg').checked,
+        include_keyframes: document.getElementById('cbKf').checked,
+        include_videos: document.getElementById('cbVid').checked,
+        provider: document.getElementById('selProvider').value,
+      }),
+    });
+    toast(`已生成扣费预览单 ${b.batch_id}（预估 ¥${b.estimated_cost_cny}，等待制片人审批）`, 'ok');
+    await refreshAll();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function decideBatchAction(batchId, decision) {
+  try {
+    const b = await api(`/api/batches/${batchId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, approver: state.role === 'producer' ? '林制片' : '编剧尝试越权' }),
+    });
+    toast(`批次 ${b.batch_id} 已${decision === 'approved' ? '批准' : '驳回'}`, 'ok');
+    await refreshAll();
+  } catch (e) {
+    toast(`拦截（HTTP ${e.status || '?'}）：${e.message}`, 'err');
+    await refreshAll();
+  }
+}
+
+async function executeBatchAction(batchId) {
+  try {
+    const b = await api(`/api/batches/${batchId}/execute`, { method: 'POST' });
+    toast(`执行完成！产出 ${b.item_count} 份受控预览资产（核算 ¥${b.actual_cost_cny}）`, 'ok');
+    await refreshAll();
+  } catch (e) {
+    toast(`拦截（HTTP ${e.status || '?'}）：${e.message}`, 'err');
+    await refreshAll();
+  }
+}
+
+async function exportVerifyAction() {
+  try {
+    const res = await api(`/api/projects/${state.projectId}/episodes/${state.episodeId}/export`, { method: 'POST' });
+    state.lastExport = res;
+    toast(res.verified ? `导出并 SHA-256 验包通过（${res.file_count} 份文件）` : '验包存在异常', res.verified ? 'ok' : 'err');
+    await refreshAll();
+  } catch (e) {
+    toast('导出失败：' + e.message, 'err');
+  }
+}
+
+async function resetDemo() {
+  try {
+    await api('/api/demo/reset', { method: 'POST' });
+    state.projectId = 'chaoxi_pawnshop';
+    state.lastExport = null;
+    toast('已重置演示短剧《潮汐当铺》与审批台账', 'ok');
+    await loadProjects();
+    await refreshAll();
+  } catch (e) {
+    toast(`拦截（HTTP ${e.status || '?'}）：${e.message}`, 'err');
+  }
+}
+
+function openNewModal() { document.getElementById('newModal').classList.add('open'); }
+function closeNewModal() { document.getElementById('newModal').classList.remove('open'); }
+async function createProjectSubmit() {
+  const payload = {
+    project_id: document.getElementById('npId').value.trim(),
+    title: document.getElementById('npTitle').value.trim(),
+    aspect_ratio: document.getElementById('npRatio').value,
+    form: document.getElementById('npForm').value,
+    target_seconds: Number(document.getElementById('npSec').value || 45),
+    premise: document.getElementById('npPremise').value.trim(),
+  };
+  try {
+    const created = await api('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
+    closeNewModal();
+    state.projectId = created.project_id;
+    state.activeTab = 'screenplay';
+    state.lastExport = null;
+    toast(`项目《${created.title}》创建成功！点击上方按钮开始生成剧本`, 'ok');
+    await loadProjects();
+    await refreshAll();
+  } catch (e) {
+    toast('创建失败：' + e.message, 'err');
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

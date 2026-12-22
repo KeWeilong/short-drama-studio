@@ -1,0 +1,11 @@
+services:
+  studio:
+    build: .
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./workspace_demo:/app/workspace_demo
+    restart: unless-stopped

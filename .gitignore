@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/studio.db
+data/exports/
+workspace_demo/*/.short-drama/
+workspace_demo/*/剧集/*/制作成果/
+*.log
+.DS_Store
+
+# Local-only personal notes (never push to public GitHub)
+docs/INTERVIEW_GUIDE.md
